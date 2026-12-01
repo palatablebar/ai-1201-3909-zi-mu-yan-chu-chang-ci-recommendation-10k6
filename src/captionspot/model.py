@@ -132,6 +132,11 @@ class Candidate:
     evidence: tuple = ()
     signal: float = 1.
     source: str = 'catalog'
+    # Ranking guard tier assigned after accessibility adjudication. Higher
+    # tiers are presented first regardless of the multiplied score; it keeps
+    # an exact match at a surveyed venue from being overtaken by an approximate
+    # recall hit at a venue without survey data (no ranking inversion).
+    guard: int = 0
 
     @property
     def score(self):

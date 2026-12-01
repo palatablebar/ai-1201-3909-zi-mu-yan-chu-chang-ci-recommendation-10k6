@@ -28,4 +28,14 @@
 | TRAP-53 | 加入其他候选不改变已存在候选的信号 | `src/captionspot/sightline_forecast/service.py` | `tests/test_sightline_forecast.py::TestSignal::test_candidate_invariance_in_mixed_batch` |
 | TRAP-54 | 修改字典后下游不复用上一份索引 | `src/captionspot/show_aliases/service.py` | `tests/test_show_aliases.py::TestRetrieval::test_upstream_dictionary_replacement` |
 
+## 无障碍裁决增量回归（简称搜场）
+
+| 编号 | 故障 / 不变量 | 处理位置 | 测试 |
+| --- | --- | --- | --- |
+| ACCESS-1 | 带接收器/语种/轮椅席条件时，缺测绘场不得用 `unverified_layout` 轻罚绕过三项校验，按空厅 fail-closed | `src/captionspot/subtitle_sightlines/subtitle_sightlines_rules.py` (`check`/`access_gates`) | `tests/test_access_guard.py::TestAccessGuard::test_receiver_demand_blocks_unsurveyed_but_keeps_equipped_surveyed`、`test_language_demand_blocks_unsurveyed`、`test_wheelchair_demand_blocks_unsurveyed` |
+| ACCESS-2 | 无无障碍条件时保留缺测绘场的 `0.84` 保守放行，防冷门剧空场 | 同上 | `tests/test_access_guard.py::TestAccessGuard::test_unsurveyed_still_soft_passes_without_access_demand` |
+| ACCESS-3 | 无障碍条件下测绘场与缺测绘场全被拒时返回 `no_match`，`filtered` 保留原因且回执可查 | `src/captionspot/flow.py`、`src/captionspot/subtitle_sightlines/service.py` | `tests/test_access_guard.py::TestAccessGuard::test_each_access_condition_fails_closed_when_surveyed_also_lacks_facility`、`test_shipped_sample_accessibility_demand_yields_reasoned_no_match` |
+| ACCESS-4 | 近似召回缺测绘场不得反超精确测绘场（排序护栏先于分数） | `src/captionspot/model.py` (`Candidate.guard`)、`src/captionspot/subtitle_sightlines/service.py` (`ranking_guard`)、`src/captionspot/session_order/contracts.py` (`canonical_order`) | `tests/test_access_guard.py::TestAccessGuard::test_ranking_guard_keeps_exact_surveyed_before_approx_unsurveyed` |
+| ACCESS-5 | 相同输入重跑、重启后重放、换新 request_id 重算，结论与原因一致 | `src/captionspot/flow.py` (`Desk.find`)、`src/captionspot/booking_receipts/` | `tests/test_access_guard.py::TestAccessGuard::test_no_match_conclusion_is_stable_on_rerun_and_restart` |
+
 发布安装同一个版本的索引、信号、限制与排序策略。服务以一次读取获得内容和实时限制，每张回执记录使用的版本与激活代际。

@@ -104,21 +104,43 @@ def audio_readiness(hall, visitor):
     return count>0
 
 
-def check(row, request, rule, cohort):
-    plan = row['attributes'].get('layout')
-    if request.facets.get('step_free')=='yes' and row['attributes'].get('step_free') is not True:
-        return ItemAssessment.refuse('STEP_FREE_ROUTE_REQUIRED')
-    if plan is None:
-        return ItemAssessment(.84,{'sightline':'unverified_layout'})
-    hall = mapping(plan,'hall layout')
-    if not audio_readiness(hall,request):
-        return ItemAssessment.refuse('CAPTION_RECEIVER_UNAVAILABLE')
-    tracks = caption_channels(hall.get('tracks',[]),request.facets.get('subtitle_locale'),request.at)
+def access_gates(hall, request, at):
+    """Enforce receiver / subtitle-language / wheelchair demands.
+
+    The facility record lives inside the venue survey (``layout``). A venue
+    without survey data is evaluated against an empty hall, so every demanded
+    facility check fails closed instead of being skipped. Returns the denial
+    reason or an empty string when all demanded facilities are verified.
+    """
+    if not audio_readiness(hall, request):
+        return 'CAPTION_RECEIVER_UNAVAILABLE', [], None
+    tracks = caption_channels(hall.get('tracks', []), request.facets.get('subtitle_locale'), at)
     if request.facets.get('subtitle_locale') and not tracks:
-        return ItemAssessment.refuse('CAPTION_LANGUAGE_UNAVAILABLE')
-    reserve = projected_reserve(hall,request)
+        return 'CAPTION_LANGUAGE_UNAVAILABLE', tracks, None
+    reserve = projected_reserve(hall, request)
     if request.facets.get('access_section') and not reserve:
-        return ItemAssessment.refuse('WHEELCHAIR_SLOT_UNAVAILABLE')
+        return 'WHEELCHAIR_SLOT_UNAVAILABLE', tracks, reserve
+    return '', tracks, reserve
+
+
+def check(row, request, rule, cohort):
+    attributes = row['attributes']
+    if request.facets.get('step_free')=='yes' and attributes.get('step_free') is not True:
+        return ItemAssessment.refuse('STEP_FREE_ROUTE_REQUIRED')
+    plan = attributes.get('layout')
+    surveyed = plan is not None
+    # Missing survey is an empty hall for accessibility purposes: the three
+    # facility checks below must never be bypassed for an unsurveyed venue.
+    hall = mapping(plan,'hall layout') if surveyed else {}
+    denial, tracks, reserve = access_gates(hall, request, request.at)
+    if denial:
+        return ItemAssessment.refuse(denial)
+    if not surveyed:
+        # No geometric survey on file. For searches without accessibility
+        # demands the candidate keeps a conservative penalty so niche shows do
+        # not disappear; with such a demand the gates above already failed
+        # closed.
+        return ItemAssessment(.84,{'sightline':'unverified_layout'})
     pair, failure = sightline(hall,rule)
     if failure:
         return ItemAssessment.refuse(failure)

@@ -12,6 +12,9 @@
 - 最长词典匹配保留字符跨度，候选按二元片段覆盖和近似短语排序。
 - 兼容百分比与带置信度的新格式，使用过去的核验数据保守兜底。在线得分是候选相关性与信号权重之积。`signals.origins` 声明各信号来源及退化原因计数。
 - 核验步行通道和字幕视角并投影遮挡平面。通过的条目在 `operator_check` 证据中附带该场景的计算结果。
+- 无障碍裁决区分“有测绘”与“缺测绘”：记录含 `attributes.layout` 视为已测绘，接收器数量、字幕语种轨道与轮椅预留位均以该测绘厅数据为准。请求带 `caption_receiver`、`subtitle_locale` 或 `access_section` 任一条件时，缺测绘场按空厅执行同一套接收器、语种、轮椅席校验并 fail-closed（返回 `CAPTION_RECEIVER_UNAVAILABLE` / `CAPTION_LANGUAGE_UNAVAILABLE` / `WHEELCHAIR_SLOT_UNAVAILABLE`），不得用 `unverified_layout` 轻罚放行绕过；不带这些条件时，缺测绘场仍以 `0.84` 乘数保守放行，避免冷门剧空场。`step_free=yes` 对两类场同样强制。
+- 排序护栏：经裁决通过的候选携带 `guard` 层级，精确短语命中（`source=phrase`）且有测绘的候选为最高护栏层；近似短语召回（`near_phrase`）的缺测绘场即使原始得分更高也不得反超。同一护栏层内仍按分数、修订号、键稳定排序。
+- 带无障碍条件且所有测绘场被拒、缺测绘场又按上一条被拦时，结果为 `no_match`、`items` 为空，`filtered` 保留各拒绝原因计数；决定写入回执后，相同输入重跑（含进程重启后按 `RunKey` 重放）结论与原因一致。
 - 按分数和修订号稳定排序，翻页游标绑定代际与请求身份。候选分数必须有限，`selection_metrics` 来自当前可见集合及最终展示条目。
 
 ## 返回状态
